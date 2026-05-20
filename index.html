@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YOLOv5 실시간 객체 탐지 · EmmettHwang</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.0/css/all.min.css" />
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <!-- TensorFlow.js -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+  <!-- COCO-SSD model -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+</head>
+<body>
+
+<!-- ───────────── NAV ───────────── -->
+<nav id="navbar">
+  <div class="nav-inner">
+    <a href="#" class="nav-logo">
+      <i class="fa-solid fa-eye"></i>
+      <span>YOLOv5<em>Web</em></span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="#demo">데모</a></li>
+      <li><a href="#features">기능</a></li>
+      <li><a href="#how">작동 원리</a></li>
+      <li><a href="#code">코드</a></li>
+    </ul>
+    <a class="nav-github" href="https://github.com/EmmettHwang/yolov5ReadTime" target="_blank" rel="noopener">
+      <i class="fa-brands fa-github"></i> GitHub
+    </a>
+  </div>
+</nav>
+
+<!-- ───────────── HERO ───────────── -->
+<header id="hero">
+  <div class="hero-bg">
+    <div class="grid-lines"></div>
+    <div class="particles" id="particles"></div>
+  </div>
+  <div class="hero-content">
+    <div class="badge"><i class="fa-solid fa-bolt"></i> 실시간 AI 탐지</div>
+    <h1>YOLOv5 <span class="gradient-text">실시간<br/>객체 탐지</span></h1>
+    <p class="hero-sub">웹캠 한 번 클릭으로 브라우저에서 바로 동작하는<br/>딥러닝 객체 탐지 시스템 · COCO-SSD 모델</p>
+    <div class="hero-cta">
+      <a href="#demo" class="btn-primary"><i class="fa-solid fa-video"></i> 지금 체험하기</a>
+      <a href="https://github.com/EmmettHwang/yolov5ReadTime" target="_blank" class="btn-ghost"><i class="fa-brands fa-github"></i> 소스코드</a>
+    </div>
+    <div class="hero-stats">
+      <div class="stat"><span id="stat-classes">80</span><small>탐지 클래스</small></div>
+      <div class="stat"><span>실시간</span><small>처리 속도</small></div>
+      <div class="stat"><span>COCO</span><small>학습 데이터셋</small></div>
+    </div>
+  </div>
+  <div class="hero-visual">
+    <div class="demo-preview">
+      <div class="preview-label"><i class="fa-solid fa-circle text-red blink"></i> LIVE DETECTION</div>
+      <div class="preview-boxes">
+        <div class="pbox pbox1">person <span>98%</span></div>
+        <div class="pbox pbox2">laptop <span>94%</span></div>
+        <div class="pbox pbox3">cup <span>87%</span></div>
+        <div class="pbox pbox4">cell phone <span>91%</span></div>
+      </div>
+      <div class="scan-line"></div>
+    </div>
+  </div>
+</header>
+
+<!-- ───────────── DEMO ───────────── -->
+<section id="demo">
+  <div class="section-inner">
+    <div class="section-header">
+      <div class="section-tag">LIVE DEMO</div>
+      <h2>브라우저에서 바로 체험</h2>
+      <p>설치 없이 웹캠으로 즉시 실행되는 실시간 객체 탐지</p>
+    </div>
+
+    <div class="demo-layout">
+      <!-- 컨트롤 패널 -->
+      <aside class="control-panel">
+        <div class="panel-section">
+          <h3><i class="fa-solid fa-sliders"></i> 설정</h3>
+          <label class="ctrl-label">신뢰도 임계값
+            <span id="conf-val">40%</span>
+          </label>
+          <input type="range" id="conf-slider" min="10" max="95" value="40" class="slider" />
+
+          <label class="ctrl-label">프레임 스킵
+            <span id="skip-val">1 (모든 프레임)</span>
+          </label>
+          <input type="range" id="skip-slider" min="1" max="10" value="1" class="slider" />
+
+          <label class="ctrl-label toggle-label">
+            바운딩 박스 표시
+            <input type="checkbox" id="toggle-box" checked />
+            <span class="toggle-switch"></span>
+          </label>
+          <label class="ctrl-label toggle-label">
+            라벨 표시
+            <input type="checkbox" id="toggle-lbl" checked />
+            <span class="toggle-switch"></span>
+          </label>
+        </div>
+
+        <div class="panel-section">
+          <h3><i class="fa-solid fa-chart-bar"></i> 탐지 통계</h3>
+          <div class="stat-grid">
+            <div class="mini-stat"><span id="total-frames">0</span><small>총 프레임</small></div>
+            <div class="mini-stat"><span id="total-objects">0</span><small>누적 탐지</small></div>
+            <div class="mini-stat"><span id="fps-display">0</span><small>FPS</small></div>
+            <div class="mini-stat"><span id="cur-objects">0</span><small>현재 탐지</small></div>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <h3><i class="fa-solid fa-list"></i> 감지된 클래스</h3>
+          <div id="class-list" class="class-list">
+            <p class="empty-msg">탐지를 시작하면 여기에<br/>결과가 표시됩니다</p>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <button id="save-btn" class="btn-save" disabled>
+            <i class="fa-solid fa-camera"></i> 현재 프레임 저장
+          </button>
+        </div>
+      </aside>
+
+      <!-- 비디오 영역 -->
+      <main class="video-area">
+        <div class="video-wrap" id="video-wrap">
+          <video id="webcam" autoplay playsinline muted></video>
+          <canvas id="overlay"></canvas>
+          <div class="video-placeholder" id="placeholder">
+            <i class="fa-solid fa-camera"></i>
+            <p>웹캠 시작 버튼을 누르면<br/>실시간 탐지가 시작됩니다</p>
+            <div class="loading-dots" id="loading-dots" style="display:none">
+              <span></span><span></span><span></span>
+            </div>
+            <p id="loading-msg" style="display:none;font-size:.85rem;color:var(--accent)">모델 로딩 중...</p>
+          </div>
+        </div>
+
+        <div class="video-controls">
+          <button id="start-btn" class="btn-control btn-start">
+            <i class="fa-solid fa-play"></i> 웹캠 시작
+          </button>
+          <button id="stop-btn" class="btn-control btn-stop" disabled>
+            <i class="fa-solid fa-stop"></i> 정지
+          </button>
+          <button id="pause-btn" class="btn-control btn-pause" disabled>
+            <i class="fa-solid fa-pause"></i> 일시정지
+          </button>
+          <button id="reset-btn" class="btn-control btn-reset">
+            <i class="fa-solid fa-arrows-rotate"></i> 초기화
+          </button>
+        </div>
+
+        <!-- 상태 표시 -->
+        <div class="status-bar">
+          <div class="status-dot" id="status-dot"></div>
+          <span id="status-text">대기 중</span>
+          <div class="model-badge"><i class="fa-solid fa-microchip"></i> COCO-SSD</div>
+        </div>
+      </main>
+    </div>
+
+    <!-- 탐지 이력 -->
+    <div class="detection-log">
+      <div class="log-header">
+        <h3><i class="fa-solid fa-clock-rotate-left"></i> 탐지 이력</h3>
+        <button id="clear-log" class="btn-clear">지우기</button>
+      </div>
+      <div id="log-list" class="log-list">
+        <p class="empty-msg">탐지된 객체가 여기에 기록됩니다</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── FEATURES ───────────── -->
+<section id="features">
+  <div class="section-inner">
+    <div class="section-header">
+      <div class="section-tag">FEATURES</div>
+      <h2>핵심 기능</h2>
+      <p>YOLOv5 Python 코드를 그대로 웹으로 옮긴 주요 기능들</p>
+    </div>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon"><i class="fa-solid fa-bolt"></i></div>
+        <h3>실시간 객체 탐지</h3>
+        <p>웹캠 스트림에서 매 프레임마다 딥러닝 모델이 객체를 탐지하고 바운딩 박스를 즉시 표시합니다.</p>
+        <div class="feature-tag">Real-time</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><i class="fa-solid fa-sliders"></i></div>
+        <h3>프레임 스킵 제어</h3>
+        <p>원본 코드의 <code>frame_skip</code> 옵션을 슬라이더로 조절해 성능과 정확도의 균형을 맞춥니다.</p>
+        <div class="feature-tag">frame_skip</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><i class="fa-solid fa-camera"></i></div>
+        <h3>프레임 저장</h3>
+        <p>원본 코드의 100프레임마다 저장 기능처럼 버튼 한 번으로 현재 탐지 화면을 이미지로 저장합니다.</p>
+        <div class="feature-tag">Export PNG</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><i class="fa-solid fa-layer-group"></i></div>
+        <h3>80종 클래스 탐지</h3>
+        <p>COCO 데이터셋 기반 80개 클래스(사람, 자동차, 동물, 가전제품 등)를 실시간으로 구별합니다.</p>
+        <div class="feature-tag">COCO 80 classes</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><i class="fa-solid fa-gauge-high"></i></div>
+        <h3>신뢰도 임계값 조절</h3>
+        <p>탐지 신뢰도 임계값을 실시간으로 조절해 민감도를 높이거나 낮출 수 있습니다.</p>
+        <div class="feature-tag">Confidence</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><i class="fa-solid fa-chart-line"></i></div>
+        <h3>실시간 통계</h3>
+        <p>FPS, 누적 탐지 수, 현재 프레임의 탐지 객체 수, 클래스별 빈도를 실시간으로 집계합니다.</p>
+        <div class="feature-tag">Analytics</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── HOW IT WORKS ───────────── -->
+<section id="how">
+  <div class="section-inner">
+    <div class="section-header">
+      <div class="section-tag">HOW IT WORKS</div>
+      <h2>작동 원리</h2>
+      <p>Python → 웹 브라우저로 이식된 파이프라인</p>
+    </div>
+    <div class="pipeline">
+      <div class="pipe-step">
+        <div class="pipe-icon"><i class="fa-solid fa-video"></i></div>
+        <h4>1. 웹캠 입력</h4>
+        <p>MediaDevices API로<br/>웹캠 스트림 획득</p>
+        <div class="pipe-code">cv2.VideoCapture(0)</div>
+      </div>
+      <div class="pipe-arrow"><i class="fa-solid fa-arrow-right"></i></div>
+      <div class="pipe-step">
+        <div class="pipe-icon"><i class="fa-solid fa-image"></i></div>
+        <h4>2. 프레임 추출</h4>
+        <p>Canvas API로<br/>프레임 캡처 · 스킵 처리</p>
+        <div class="pipe-code">frame_skip = 1</div>
+      </div>
+      <div class="pipe-arrow"><i class="fa-solid fa-arrow-right"></i></div>
+      <div class="pipe-step">
+        <div class="pipe-icon"><i class="fa-solid fa-brain"></i></div>
+        <h4>3. 모델 추론</h4>
+        <p>TF.js COCO-SSD 모델로<br/>객체 감지 추론</p>
+        <div class="pipe-code">model(img_rgb)</div>
+      </div>
+      <div class="pipe-arrow"><i class="fa-solid fa-arrow-right"></i></div>
+      <div class="pipe-step">
+        <div class="pipe-icon"><i class="fa-solid fa-object-group"></i></div>
+        <h4>4. 시각화</h4>
+        <p>Canvas에 바운딩 박스 ·<br/>라벨 · 신뢰도 렌더링</p>
+        <div class="pipe-code">results.render()</div>
+      </div>
+    </div>
+
+    <!-- 원본 vs 웹 비교 -->
+    <div class="compare-grid">
+      <div class="compare-card original">
+        <div class="compare-badge">원본 Python</div>
+        <h4><i class="fa-brands fa-python"></i> main.py</h4>
+        <ul>
+          <li><i class="fa-solid fa-check"></i> torch.hub.load('yolov5s')</li>
+          <li><i class="fa-solid fa-check"></i> cv2.VideoCapture(0)</li>
+          <li><i class="fa-solid fa-check"></i> frame_skip 옵션</li>
+          <li><i class="fa-solid fa-check"></i> cv2.imwrite() 저장</li>
+          <li><i class="fa-solid fa-check"></i> cv2.imshow() 시각화</li>
+        </ul>
+      </div>
+      <div class="compare-arrow"><i class="fa-solid fa-arrows-left-right"></i></div>
+      <div class="compare-card web">
+        <div class="compare-badge">웹 버전</div>
+        <h4><i class="fa-brands fa-js"></i> app.js</h4>
+        <ul>
+          <li><i class="fa-solid fa-check"></i> cocoSsd.load() (TF.js)</li>
+          <li><i class="fa-solid fa-check"></i> getUserMedia()</li>
+          <li><i class="fa-solid fa-check"></i> frame_skip 슬라이더</li>
+          <li><i class="fa-solid fa-check"></i> canvas.toDataURL() 저장</li>
+          <li><i class="fa-solid fa-check"></i> Canvas 2D 렌더링</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── CODE ───────────── -->
+<section id="code">
+  <div class="section-inner">
+    <div class="section-header">
+      <div class="section-tag">SOURCE CODE</div>
+      <h2>핵심 코드 비교</h2>
+      <p>Python과 JavaScript의 동일한 로직 대응</p>
+    </div>
+    <div class="code-tabs">
+      <div class="tab-btns">
+        <button class="tab-btn active" data-tab="python">Python (원본)</button>
+        <button class="tab-btn" data-tab="js">JavaScript (웹)</button>
+      </div>
+      <div class="code-block" id="tab-python">
+<pre><code><span class="kw">import</span> cv2, torch
+
+<span class="cm"># YOLOv5 모델 로드</span>
+model = torch.hub.load(<span class="str">'./yolov5'</span>, <span class="str">'yolov5s'</span>,
+                       pretrained=<span class="kw">True</span>, source=<span class="str">'local'</span>)
+model.eval()
+
+cap = cv2.VideoCapture(<span class="num">0</span>)   <span class="cm"># 웹캠</span>
+frame_skip = <span class="num">1</span>
+frame_count = <span class="num">0</span>
+
+<span class="kw">while</span> cap.isOpened():
+    ret, frame = cap.read()
+    <span class="kw">if not</span> ret: <span class="kw">break</span>
+
+    frame_count += <span class="num">1</span>
+    <span class="kw">if</span> frame_count % frame_skip != <span class="num">0</span>:
+        <span class="kw">continue</span>
+
+    <span class="cm"># BGR → RGB 변환 후 추론</span>
+    img_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    results = model(img_rgb)
+
+    <span class="cm"># 결과 시각화</span>
+    annotated = results.render()[<span class="num">0</span>]
+
+    <span class="cm"># 100프레임마다 저장</span>
+    <span class="kw">if</span> frame_count % <span class="num">100</span> == <span class="num">0</span>:
+        cv2.imwrite(<span class="str">f'output_{frame_count}.jpg'</span>, annotated)
+
+    cv2.imshow(<span class="str">'YOLOv5'</span>, annotated)
+    <span class="kw">if</span> cv2.waitKey(<span class="num">1</span>) & <span class="num">0xFF</span> == <span class="num">ord</span>(<span class="str">'q'</span>):
+        <span class="kw">break</span>
+</code></pre>
+      </div>
+      <div class="code-block hidden" id="tab-js">
+<pre><code><span class="cm">// COCO-SSD 모델 로드 (TensorFlow.js)</span>
+<span class="kw">const</span> model = <span class="kw">await</span> cocoSsd.load();
+
+<span class="cm">// 웹캠 스트림 (cv2.VideoCapture(0) 대응)</span>
+<span class="kw">const</span> stream = <span class="kw">await</span> navigator.mediaDevices
+  .getUserMedia({ video: <span class="kw">true</span> });
+video.srcObject = stream;
+
+<span class="kw">let</span> frameCount = <span class="num">0</span>;
+<span class="kw">let</span> frameSkip = <span class="num">1</span>;   <span class="cm">// 슬라이더로 조절</span>
+
+<span class="kw">async function</span> detect() {
+  frameCount++;
+
+  <span class="cm">// frame_skip 처리</span>
+  <span class="kw">if</span> (frameCount % frameSkip !== <span class="num">0</span>) {
+    requestAnimationFrame(detect);
+    <span class="kw">return</span>;
+  }
+
+  <span class="cm">// 추론 (model(img_rgb) 대응)</span>
+  <span class="kw">const</span> predictions = <span class="kw">await</span> model.detect(video);
+
+  <span class="cm">// Canvas에 바운딩 박스 렌더링</span>
+  drawPredictions(ctx, predictions);
+
+  <span class="cm">// 프레임 저장 (cv2.imwrite 대응)</span>
+  <span class="kw">const</span> url = canvas.toDataURL(<span class="str">'image/png'</span>);
+
+  requestAnimationFrame(detect);
+}
+</code></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── FOOTER ───────────── -->
+<footer id="footer">
+  <div class="footer-inner">
+    <div class="footer-logo">
+      <i class="fa-solid fa-eye"></i>
+      <span>YOLOv5<em>Web</em></span>
+    </div>
+    <p>EmmettHwang의 YOLOv5 실시간 객체 탐지 프로젝트를 웹으로 구현</p>
+    <div class="footer-links">
+      <a href="https://github.com/EmmettHwang/yolov5ReadTime" target="_blank"><i class="fa-brands fa-github"></i> GitHub</a>
+      <a href="https://github.com/ultralytics/yolov5" target="_blank"><i class="fa-solid fa-arrow-up-right-from-square"></i> YOLOv5 원본</a>
+    </div>
+    <p class="footer-note">COCO-SSD (TensorFlow.js) · 브라우저 전용 · 서버 없음</p>
+  </div>
+</footer>
+
+<script src="js/app.js"></script>
+</body>
+</html>
